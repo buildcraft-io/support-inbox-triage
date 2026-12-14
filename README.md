@@ -2,6 +2,8 @@
 
 For every message that reaches the bank's support inbox, this system picks one of seven queues (FRAUD, CARDS, CHARGES, TRANSFERS, TOPUPS, ACCOUNT, CASH) or hands the message to a person when it is not confident, so the bank's triage team reads fewer messages and no fraud message waits in the wrong queue. On the frozen test of 3,380 messages, the recommended model (TF-IDF plus logistic regression) auto-routes 71.6%, misses 0 of 240 fraud messages and costs Rs 3,562 per 1,000 messages, against Rs 59,593 for the bank's keyword router and Rs 12,000 for a person reading every message. On real Indian wording (field sample B: UPI, KYC, Hinglish) it makes no wrong routes but hands 33 of 40 messages to a person, so Indian training wording is the next improvement.
 
+**Live demo: [https://support-inbox-triage.streamlit.app/](https://support-inbox-triage.streamlit.app/)**. Type a support message and see the queue, the chance for each queue and the reason. It runs the frozen baseline (same rule as `src/predict.py`); messages you type are not stored. The free host puts the app to sleep when nobody uses it, so the first visit can take about 30 seconds.
+
 Build 3, Cohort 2, IIT Gandhinagar PG Diploma in AI-ML and Agentic AI Engineering. The client and every business figure are invented for teaching. Freshworks and Freshdesk are named to make the scenario concrete; Freshworks did not supply this project or its data.
 
 ## Comparison on validation (Stage 3)
@@ -37,7 +39,7 @@ python src/predict.py 'my card was stolen'      # route one message with the sav
 python src/chart.py baseline                     # regenerate the threshold trade-off chart (results/baseline_tradeoff.png)
 ```
 
-Use single quotes around a message: double quotes let bash expand `!`. Several quoted messages in one command are joined into one message, so run it once per message, or run `python src/predict.py` with no message to type messages one by one (empty line to stop).
+Use single quotes around a message: double quotes let bash expand `!`. Several quoted messages in one command are joined into one message, so run it once per message, or run `python src/predict.py` with no message to type messages one by one (type `quit` to stop).
 
 Reproduce the result files from scratch, in this order:
 
@@ -49,6 +51,14 @@ python src/neural.py                             # trains the PyTorch model, los
 python src/predict_all.py --input data/frozen_test.csv --out results/final            # all three saved systems, no training
 python src/predict_all.py --input data/field_b.csv --out results/field --prefix b_    # same, for field sample B
 python client/accept.py score --gold data/splits/val.csv --pred results/val/baseline.csv --out results/val/baseline.json
+```
+
+Run the live demo on your own machine (opens on port 8501):
+
+```
+pip install -r demo/requirements.txt
+python tools/check_demo.py                       # golden check: all 1,595 validation answers must match the frozen model
+streamlit run demo/streamlit_app.py
 ```
 
 Every number is written by `client/accept.py score` (or `accept.py test` for the frozen test). On a 2-core machine, `predict.py` and `chart.py` take about 1 second each and `baseline.py` about 15 seconds.
@@ -120,6 +130,14 @@ The client's third claim, that its customers write the same way as the messages 
 | Cost per 1,000 | Rs 3,521 | Rs 15,289 |
 
 - Why these three files make a fair test: `docs/DECISIONS.md` DEC-006. The split, the leak check and the data audit: DEC-001, DEC-002 and `docs/DATA_AUDIT.md`.
+
+## v2 (in progress, tag `v2-improved` due Sun 20 Dec 2026)
+
+| Change | Why | Where |
+|---|---|---|
+| Live web demo (B3-F1) | The judges asked for a working demo; the terminal `predict.py` was the only one | `demo/`, PR #28; checked by `tools/check_demo.py` (1,595 of 1,595 match) and `tests/test_router.py` |
+| 2,306 Indian-style training rewrites | 0 training messages mention UPI, KYC, rupees or Hinglish; the baseline sends only 17.5% of field B by itself | `data/v2/train_rewrites.csv`, made by `src/v2/` with `prompts/hinglish_rewrite.md` (PR #29, #30). Machine-made with `gemini-3.5-flash-lite`, labels taken from Banking77, never from the LLM; only training messages were rewritten |
+| Next: MuRIL (pretrained, trained on Indian languages) | To understand Indian and Hinglish wording | Tuned on validation only, then checked on field A and B; frozen test once per new system |
 
 ## Known limitations
 
