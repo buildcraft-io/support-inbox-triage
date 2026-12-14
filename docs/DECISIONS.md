@@ -22,6 +22,7 @@ Rules:
 | DEC-006 | Wed 9 Dec | A fair test: tune on validation only, check on field A and B, run the frozen test once per system at the freeze | Rishabh Kothari | Arsum Javaid (PR #11) |
 | DEC-007 | Wed 9 Dec | Neural model: out-of-scope class, stop at lowest validation loss, threshold 0.90; all five terms pass on validation | Chetan Verma | Arsum Javaid (PR #13) |
 | DEC-008 | Thu 10 Dec | Error-sheet change (R5): add an out-of-scope class to the baseline; tried, prediction only partly met, baseline_v1 kept | Arsum Javaid | Chetan Verma (PR #22) |
+| DEC-009 | Mon 14 Dec | v2 MuRIL plan, written before training: data, settings, stopping rule, what counts as a win | Arsum Javaid | (teammate, in the PR) |
 
 ## Entry format
 
@@ -154,3 +155,17 @@ Rules:
 - **Alternatives eliminated:** (a) a lower fraud guard targets the costliest tag, but changes nothing on validation at 0.70; picking it from field sample A would be tuning on a check set (DEC-006). (b) Character n-grams target unseen_word, which no row of the sheet carries. (c) Relabelling or a map change request for two_queues and map_disagreement is the client's call, not a model change; noted for the client.
 - **E, Explain and record:** keep baseline_v1 at 0.70 / 0.20 as the recommended system for the freeze. The change removed one confident out-of-scope error but cost more than it saved and did not move field sample A. It is evidence that a 100-message out-of-scope class is too small to fix this tag.
 - **What would change this decision:** a larger or more varied out-of-scope training set (several hundred messages of general questions) that cuts out-of-scope auto-routing on validation without raising the cost, checked on field samples A and B.
+
+### DEC-009 v2: fine-tune MuRIL, plan written before training
+
+- **Date and owner:** Mon 14 Dec, Arsum Javaid. **Reviewed by:** a teammate, in the pull request. Results go in a new entry (DEC-010); this entry is not edited after training.
+- **Why a new model:** field sample A and B show that v1 is "shy, not wrong" on new wording: baseline auto-routes only 17.5% of field B, and the v1 neural model misses 9 of 90 fraud messages on field A (DEC-007). Both learned every word from Banking77 alone. MuRIL (Khanuja et al. 2021, `google/muril-base-cased`) is a BERT model pretrained on 17 Indian languages and their Latin-script versions, so it has already seen words like "nahi", "kab" and "paisa".
+- **P, Partition:** tune on validation only, `data/splits/val.csv` from DEC-001 (1,595 messages: 119 fraud, 100 out of scope). Check on field A and B, never tune there. Frozen test once, at the v2 freeze (DEC-006).
+- **R, Reference first:** baseline_v1 at 0.70 / 0.20 (DEC-005), `results/val/baseline.json`, and the v1 neural model (DEC-007), `results/val/neural.json`.
+- **O, One change:** the model. Same 77 intents plus the `out_of_scope` class (100 messages, as in DEC-007), same intent-to-queue map, same decision rule (`src/operating_point.py`). Training data: `data/splits/train.csv` (8,508) + `data/v2/train_rewrites.csv` (2,306 machine-made Indian-style rewrites of training messages only; none comes from validation, checked) + `data/oos_train.csv` (100) = 10,914 messages.
+- **Settings (all in `src/settings.py`, fixed now):** max 64 word pieces, batch 32, AdamW learning rate 3e-5 with 10% linear warm-up then linear decay, weight decay 0.01, gradient clipping 1.0, half precision on the GPU, seed 42, at most 6 epochs. One run per system: we do not try several seeds and keep the best.
+- **Stopping rule (written before training):** keep the weights from the epoch with the lowest validation loss; stop when validation loss has not improved for 2 epochs in a row.
+- **Comparison run (not frozen-tested):** the same script without the rewrites, `python src/v2/muril.py no_rewrites`, to show what the rewrites add on their own. Reported on validation and the field samples only.
+- **Where:** Kaggle notebook, free GPU (T4). Weights (~950 MB) stay out of git; the predictions, loss log and `results/v2/muril_info.json` are committed.
+- **What counts as a win (written now):** MuRIL replaces baseline_v1 as the recommended system only if (1) at a threshold chosen on validation it passes all five terms there, and (2) on field A it misses no more fraud than the baseline (1 of 90) at a lower cost than Rs 15,289 per 1,000, and on field B it auto-routes more than 17.5% with no more than 1 misroute. Otherwise baseline_v1 stays, and MuRIL is reported as the comparison.
+- **Known risk:** fine-tuned BERT models are often over-confident (probabilities near 1.0 even when wrong), so the passing thresholds may sit at 0.95 or above. Validation is Banking77-style English, so it cannot show the Hinglish gain; that is why field B is the check that matters, and why ~150 real Indian validation messages are planned before the final threshold.

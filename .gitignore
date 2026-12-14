@@ -28,3 +28,6 @@ video/raw/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+
+# MuRIL weights (~950 MB): kept on Kaggle / Hugging Face, not in git
+models/muril_v2/

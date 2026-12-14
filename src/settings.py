@@ -54,3 +54,22 @@ NEURAL_PATIENCE = 3        # stop after 3 epochs without a lower validation loss
 NEURAL_USE_OOS_TRAIN = True  # add the 100 out-of-scope training messages as an extra class
 NEURAL_THRESHOLD = 0.90    # placeholder: choose it from the trade-off chart
 NEURAL_FRAUD_GUARD = 0.20  # same rule as the baseline
+
+# v2 neural model: MuRIL (Google's BERT pretrained on 17 Indian languages and their
+# Latin-script versions), fine-tuned with `python src/v2/muril.py` on a free Kaggle GPU.
+# Owner: Arsum Javaid. Every value below was written BEFORE training (DEC-009).
+REWRITES = ROOT / "data" / "v2" / "train_rewrites.csv"   # 2,306 Indian-style rewrites (machine-made)
+MURIL_NAME = "google/muril-base-cased"   # downloaded from Hugging Face the first time
+MURIL_MODEL_DIR = ROOT / "models" / "muril_v2"   # ~950 MB, NOT committed (see .gitignore)
+MURIL_MAX_LEN = 64         # word pieces kept per message (the script prints how many get cut)
+MURIL_BATCH = 32           # messages per training step
+MURIL_LR = 3e-5            # small: we adjust a pretrained model, we do not build one
+MURIL_WARMUP = 0.10        # first 10% of steps: learning rate grows from 0
+MURIL_WEIGHT_DECAY = 0.01  # AdamW weight decay
+MURIL_MAX_EPOCHS = 6       # upper limit; the stopping rule usually ends earlier
+MURIL_PATIENCE = 2         # stop after 2 epochs without a lower validation loss
+MURIL_THRESHOLD = 0.90     # placeholder: choose it from `python src/chart.py muril`
+MURIL_FRAUD_GUARD = 0.20   # same rule as the baseline
+# The comparison run without rewrites is read at the same operating point
+MURIL_NORW_THRESHOLD = MURIL_THRESHOLD
+MURIL_NORW_FRAUD_GUARD = MURIL_FRAUD_GUARD
